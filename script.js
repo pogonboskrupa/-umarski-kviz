@@ -35,6 +35,48 @@ function saveResultToFirestore(correctCount, total, percent) {
     .catch((err) => console.error("Neuspjelo slanje rezultata u bazu.", err));
 }
 
+let leaderboardUnsubscribe = null;
+
+// Najbolji rezultat po osobi (ime bez razlike velikih/malih slova), rangirano po % pa poenima.
+function bestPerPlayer(entries) {
+  const best = new Map();
+  entries.forEach((e) => {
+    const key = String(e.name).trim().toLowerCase();
+    const cur = best.get(key);
+    if (!cur || e.percent > cur.percent || (e.percent === cur.percent && e.score > cur.score)) {
+      best.set(key, e);
+    }
+  });
+  return [...best.values()].sort((a, b) => b.percent - a.percent || b.score - a.score);
+}
+
+function fromFirestoreDoc(doc) {
+  const d = doc.data();
+  const date = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate().toLocaleString("bs-BA") : "";
+  return { name: d.name, score: d.score, total: d.total, percent: d.percent, category: d.categoryLabel || "", date };
+}
+
+function watchSharedLeaderboard() {
+  stopWatchingLeaderboard();
+  leaderboardList.innerHTML = '<p class="leaderboard-empty">Učitavanje...</p>';
+  leaderboardUnsubscribe = db
+    .collection("results")
+    .orderBy("percent", "desc")
+    .limit(500)
+    .onSnapshot(
+      (snapshot) => renderLeaderboard(bestPerPlayer(snapshot.docs.map(fromFirestoreDoc))),
+      (err) => {
+        console.error("Neuspjelo učitavanje rang liste.", err);
+        renderLeaderboard(bestPerPlayer(loadLeaderboard()));
+      }
+    );
+}
+
+function stopWatchingLeaderboard() {
+  if (leaderboardUnsubscribe) leaderboardUnsubscribe();
+  leaderboardUnsubscribe = null;
+}
+
 const screens = {
   start: document.getElementById("screen-start"),
   quiz: document.getElementById("screen-quiz"),
@@ -51,6 +93,7 @@ const leaderboardBtn = document.getElementById("leaderboardBtn");
 const nextBtn = document.getElementById("nextBtn");
 const restartBtn = document.getElementById("restartBtn");
 const shareBtn = document.getElementById("shareBtn");
+const resultLeaderboardBtn = document.getElementById("resultLeaderboardBtn");
 const progressText = document.getElementById("progressText");
 const progressFill = document.getElementById("progressFill");
 const timerWrap = document.getElementById("timerWrap");
@@ -75,6 +118,7 @@ let timerOn = true;
 let timerInterval = null;
 let timeLeft = TIME_PER_QUESTION;
 let selectedCategory = "mix";
+let leaderboardReturnScreen = "start";
 
 function renderCategoryGrid() {
   categoryGrid.innerHTML = "";
@@ -245,9 +289,9 @@ function showResult() {
     const item = document.createElement("div");
     item.className = `review-item ${entry.isCorrect ? "ok" : "bad"}`;
     item.innerHTML = `
-      <div class="review-q">${idx + 1}. ${entry.question}</div>
-      <div class="review-a">Vaš odgovor: ${entry.chosen}</div>
-      ${entry.isCorrect ? "" : `<div class="review-a correct-answer">Tačan odgovor: ${entry.correctAnswer}</div>`}
+      <div class="review-q">${idx + 1}. ${escapeHtml(entry.question)}</div>
+      <div class="review-a">Vaš odgovor: ${escapeHtml(entry.chosen)}</div>
+      ${entry.isCorrect ? "" : `<div class="review-a correct-answer">Tačan odgovor: ${escapeHtml(entry.correctAnswer)}</div>`}
     `;
     reviewList.appendChild(item);
   });
@@ -292,12 +336,11 @@ function saveToLeaderboard(correctCount, total, percent) {
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-function renderLeaderboard() {
-  const entries = loadLeaderboard().sort((a, b) => b.percent - a.percent || b.score - a.score);
+function renderLeaderboard(entries) {
   leaderboardList.innerHTML = "";
 
   if (entries.length === 0) {
-    leaderboardList.innerHTML = '<p class="leaderboard-empty">Još nema rezultata na ovom uređaju.</p>';
+    leaderboardList.innerHTML = '<p class="leaderboard-empty">Još nema rezultata.</p>';
     return;
   }
 
@@ -312,9 +355,9 @@ function renderLeaderboard() {
     item.innerHTML = `
       <div class="podium-medal">${MEDALS[idx]}</div>
       <div class="podium-place">${idx + 1}. mjesto</div>
-      <div class="podium-name">${entry.name}</div>
+      <div class="podium-name">${escapeHtml(entry.name)}</div>
       <div class="podium-points">${entry.score}/${entry.total} poena (${entry.percent}%)</div>
-      <div class="leaderboard-date">${entry.category ? entry.category + " · " : ""}${entry.date}</div>
+      <div class="leaderboard-date">${escapeHtml(entry.category ? entry.category + " · " : "")}${escapeHtml(entry.date)}</div>
     `;
     podium.appendChild(item);
   });
@@ -331,10 +374,10 @@ function renderLeaderboard() {
             (entry, idx) => `
           <tr>
             <td>${idx + 4}.</td>
-            <td>${entry.name}</td>
-            <td>${entry.category || "—"}</td>
+            <td>${escapeHtml(entry.name)}</td>
+            <td>${escapeHtml(entry.category || "—")}</td>
             <td>${entry.score}/${entry.total} (${entry.percent}%)</td>
-            <td>${entry.date}</td>
+            <td>${escapeHtml(entry.date)}</td>
           </tr>`
           )
           .join("")}
@@ -344,15 +387,22 @@ function renderLeaderboard() {
   }
 }
 
-function openLeaderboard() {
-  renderLeaderboard();
+function openLeaderboard(returnTo) {
+  leaderboardReturnScreen = returnTo;
+  if (db) watchSharedLeaderboard();
+  else renderLeaderboard(bestPerPlayer(loadLeaderboard()));
   showScreen("leaderboard");
+}
+
+function closeLeaderboard() {
+  stopWatchingLeaderboard();
+  showScreen(leaderboardReturnScreen);
 }
 
 function clearLeaderboard() {
   if (!confirm("Obrisati sve rezultate sa ovog uređaja?")) return;
   localStorage.removeItem(LEADERBOARD_KEY);
-  renderLeaderboard();
+  if (!db) renderLeaderboard([]);
 }
 
 function shareResult() {
@@ -384,12 +434,17 @@ playerNameInput.addEventListener("keydown", (e) => {
 });
 nextBtn.addEventListener("click", nextQuestion);
 restartBtn.addEventListener("click", restartQuiz);
-leaderboardBtn.addEventListener("click", openLeaderboard);
-backFromLeaderboardBtn.addEventListener("click", () => showScreen("start"));
+leaderboardBtn.addEventListener("click", () => openLeaderboard("start"));
+resultLeaderboardBtn.addEventListener("click", () => openLeaderboard("result"));
+backFromLeaderboardBtn.addEventListener("click", closeLeaderboard);
 clearLeaderboardBtn.addEventListener("click", clearLeaderboard);
 shareBtn.addEventListener("click", shareResult);
 
 renderCategoryGrid();
+if (db) {
+  clearLeaderboardBtn.hidden = true;
+  leaderboardBtn.textContent = "🏆 Rang lista (svi učesnici)";
+}
 
 startBtn.disabled = true;
 startBtn.textContent = "Učitavanje pitanja...";

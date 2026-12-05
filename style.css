@@ -341,7 +341,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   color: var(--green-dark);
 }
 
-.result-actions { margin-bottom: 18px; }
+.result-actions { margin-bottom: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
 
 .leaderboard-list {
   display: flex;

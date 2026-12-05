@@ -130,7 +130,7 @@ function renderQuestions() {
       <div class="question-card-top">
         <div>
           <span class="question-card-cat">${categoryLabel(q.category)}</span>
-          <div class="question-card-q">${q.q}</div>
+          <div class="question-card-q">${escapeHtml(q.q)}</div>
         </div>
         <div class="question-card-actions">
           <button class="icon-btn edit-btn">✏️ Uredi</button>
@@ -138,7 +138,7 @@ function renderQuestions() {
         </div>
       </div>
       <ol class="question-card-answers">
-        ${q.a.map((ans, i) => `<li class="${i === q.correct ? "correct-ans" : ""}">${ans}</li>`).join("")}
+        ${q.a.map((ans, i) => `<li class="${i === q.correct ? "correct-ans" : ""}">${escapeHtml(ans)}</li>`).join("")}
       </ol>
       <label class="toggle-active">
         <input type="checkbox" class="active-toggle" ${q.active ? "checked" : ""} />
@@ -170,12 +170,12 @@ function openForm(question, prefillCategory) {
       ${REAL_CATEGORIES.map((c) => `<option value="${c.id}" ${c.id === q.category ? "selected" : ""}>${c.icon} ${c.label}</option>`).join("")}
     </select>
     <label>Pitanje</label>
-    <textarea id="formQuestion" rows="2">${q.q}</textarea>
+    <textarea id="formQuestion" rows="2">${escapeHtml(q.q)}</textarea>
     <label>Ponuđeni odgovori (označite tačan)</label>
     ${q.a.map((ans, i) => `
       <div class="answer-row">
         <input type="radio" name="formCorrect" value="${i}" ${i === q.correct ? "checked" : ""} />
-        <input type="text" class="form-answer" data-idx="${i}" value="${ans.replace(/"/g, "&quot;")}" placeholder="Odgovor ${i + 1}" />
+        <input type="text" class="form-answer" data-idx="${i}" value="${escapeHtml(ans)}" placeholder="Odgovor ${i + 1}" />
       </div>
     `).join("")}
     <label class="checkbox-label">
@@ -336,7 +336,7 @@ function renderResults() {
       return `
       <tr class="${byRank && idx < 3 ? "rank-row-" + (idx + 1) : ""}">
         <td>${rankCell}</td>
-        <td>${r.name}</td>
+        <td>${escapeHtml(r.name)}</td>
         <td>${r.categoryLabel || categoryLabel(r.category)}</td>
         <td>${r.score}/${r.total}</td>
         <td>${r.percent}%</td>

@@ -55,6 +55,7 @@
       <p id="resultGrade" class="result-grade"></p>
       <div class="result-actions">
         <button id="shareBtn" class="btn-secondary">📋 Kopiraj rezultat</button>
+        <button id="resultLeaderboardBtn" class="btn-secondary">🏆 Rang lista</button>
       </div>
       <div id="reviewList" class="review-list"></div>
       <button id="restartBtn">Novi pokušaj</button>
@@ -63,7 +64,7 @@
     <!-- Ekran s rang-listom -->
     <section id="screen-leaderboard" class="screen">
       <h1>🏆 Rang lista</h1>
-      <p class="subtitle">Rezultati svih koji su rješavali kviz na ovom uređaju</p>
+      <p class="subtitle">Najbolji rezultat svakog učesnika — osvježava se uživo</p>
       <div id="leaderboardList" class="leaderboard-list"></div>
       <button id="clearLeaderboardBtn" class="btn-secondary btn-danger">Obriši rang listu</button>
       <button id="backFromLeaderboardBtn">Nazad</button>
@@ -77,6 +78,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js"></script>
   <script src="firebase-init.js"></script>
+  <script src="utils.js"></script>
   <script src="questions.js"></script>
   <script src="script.js"></script>
 </body>

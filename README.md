@@ -62,6 +62,15 @@ posebno pokretati.
 4. Ako je Firebase povezan (upute ispod), svi rezultati sa svih uređaja stižu u admin panel
    uživo — organizator vidi ko je šta odgovorio bez ikakvog prikupljanja podataka ručno.
 
+### Obuka u kancelariji (15+ radnika)
+
+Svako rješava kviz samostalno, svojim tempom, na telefonu ili računaru. Nakon Firebase-a
+(dio 5) dugme **🏆 Rang lista** (na početnom ekranu i nakon kviza) prikazuje **zajedničku
+rang-listu svih učesnika uživo** — za svaku osobu računa se najbolji rezultat (ime bez
+razlike velikih/malih slova), pa ponovni pokušaji ne dupliciraju poredak. Rang-listu možete
+otvoriti i na projektoru. Organizator prati sve rezultate i izvozi CSV u admin panelu.
+Prije obuke obrišite probne rezultate u admin panelu.
+
 ## 4. Admin panel (`admin.html`)
 
 Omogućava:
@@ -102,16 +111,22 @@ tada su dijeljeni — vidljivi sa svih uređaja, ne samo lokalno.
          allow write: if request.auth != null;
        }
        match /results/{resultId} {
-         allow create: if true;
-         allow read, update, delete: if request.auth != null;
+         allow read: if true;
+         allow create: if request.resource.data.name is string
+                       && request.resource.data.name.size() > 0
+                       && request.resource.data.name.size() <= 40
+                       && request.resource.data.percent is number
+                       && request.resource.data.percent >= 0
+                       && request.resource.data.percent <= 100;
+         allow update, delete: if request.auth != null;
        }
      }
    }
    ```
 
-   Ovim: svi mogu čitati pitanja (da bi kviz radio) i upisivati rezultat (da bi kviz mogao
-   poslati svoj rezultat), ali samo prijavljeni admin može mijenjati pitanja i čitati/brisati
-   rezultate.
+   Ovim: svi mogu čitati pitanja i rezultate (potrebno za zajedničku rang-listu) i upisivati
+   svoj rezultat (uz osnovnu provjeru ispravnosti), a samo prijavljeni admin može mijenjati
+   pitanja te mijenjati/brisati rezultate. Ime i bodovi radnika su vidljivi svima s linkom.
 
 6. Otvorite `admin.html`, prijavite se nalogom iz koraka 3, kliknite
    **"Uvezi ugrađena pitanja"** da napunite bazu, pa dalje uređujte po potrebi.
