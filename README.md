@@ -21,17 +21,34 @@ kroz admin panel — samo ručnim uređivanjem fajla). Sa Firebase-om, kviz uvij
 pokušava učitati pitanja iz baze; ako baza nema pitanja ili nije dostupna, automatski
 koristi ugrađena kao rezervu — aplikacija se nikad ne "sruši" zbog toga.
 
-## 2. Pokretanje — koji link korisnici otvaraju
+## 2. Tri načina održavanja kviza
 
-Ovo su **dvije odvojene stranice s različitom namjenom**:
+| Način | Kada | Šta uraditi | Gdje su rezultati |
+|---|---|---|---|
+| **Online** | Radnici imaju internet | Podijelite link na `index.html` | Zajednička rang lista uživo (traži Firebase, dio 5) |
+| **Online link, nestabilan internet** | Veza u sali puca | Neka svako otvori link jednom dok ima mreže. Poslije se stranica otvara i bez interneta | Čuvaju se na uređaju i sami se šalju kad se veza vrati |
+| **Offline fajl** | Interneta nema uopšte | Na početnom ekranu kliknite **Preuzmi offline verziju** i prenesite `sumarski-kviz-offline.html` USB-om na računare | Na svakom uređaju; spajaju se ručno (ispod) |
 
-- **`index.html` — stranica za učesnike kviza.** Ovo je link koji dijelite grupi ljudi
-  koja rješava kviz. Ne traži nikakvu prijavu.
-- **`admin.html` — stranica samo za organizatora/nastavnika.** Traži prijavu (email +
-  lozinka iz Firebase Authentication). Učesnicima se ovaj link ne dijeli.
+**Offline fajl** se otvara dvoklikom i sadrži sve: pitanja, izgled i fontove. U njega ulaze
+pitanja koja su aktivna u trenutku preuzimanja, pa ga nakon izmjene pitanja preuzmite ponovo.
+Dugme za preuzimanje postoji samo kad je kviz otvoren preko linka (http/https). Fajl je
+namijenjen browseru na računaru; na telefonima ga pregledač fajlova često otvara bez trajne
+pohrane, pa tamo radije koristite link.
 
-**Testiranje na svom računaru:** otvorite `index.html` dvoklikom (radi odmah, offline, sa
-ugrađenim pitanjima) — dobro za provjeru prije nego što ga podijelite grupi.
+**Spajanje rezultata bez interneta:** na svakom uređaju otvorite **Rang lista → Za
+organizatora → Sačuvaj rezultate u fajl**. Sve fajlove prenesite na jedan računar i tamo
+izaberite **Uvezi rezultate** (može više fajlova odjednom). Isti rezultat se nikad ne broji
+dvaput. Ako ih uvezete na online stranici povezanoj s Firebase-om, šalju se i u bazu.
+
+**Jedan računar za sve:** nakon svakog kviza kliknite **Sljedeći učesnik**.
+
+### Dvije stranice
+
+- **`index.html`** je za učesnike i ne traži prijavu.
+- **`admin.html`** je samo za organizatora (email i lozinka iz Firebase Authentication) i
+  uvijek traži internet.
+
+### Objavljivanje linka
 
 **Da bi grupa mogla otvoriti kviz na svojim telefonima/računarima, sajt mora biti online.**
 Najjednostavniji besplatan način je GitHub Pages:
@@ -65,7 +82,7 @@ posebno pokretati.
 ### Obuka u kancelariji (15+ radnika)
 
 Svako rješava kviz samostalno, svojim tempom, na telefonu ili računaru. Nakon Firebase-a
-(dio 5) dugme **🏆 Rang lista** (na početnom ekranu i nakon kviza) prikazuje **zajedničku
+(dio 5) dugme **Rang lista** (na početnom ekranu i nakon kviza) prikazuje **zajedničku
 rang-listu svih učesnika uživo** — za svaku osobu računa se najbolji rezultat (ime bez
 razlike velikih/malih slova), pa ponovni pokušaji ne dupliciraju poredak. Rang-listu možete
 otvoriti i na projektoru. Organizator prati sve rezultate i izvozi CSV u admin panelu.
@@ -130,7 +147,10 @@ tada su dijeljeni — vidljivi sa svih uređaja, ne samo lokalno.
 
 6. Otvorite `admin.html`, prijavite se nalogom iz koraka 3, kliknite
    **"Uvezi ugrađena pitanja"** da napunite bazu, pa dalje uređujte po potrebi.
-7. Objavite promjene (commit + push) da `firebase-config.js` stigne na produkciju — ako
+7. **Obavezno isključite samostalnu registraciju:** **Authentication → Settings → User actions**
+   → uklonite kvačicu **Enable create (sign-up)**. Pravila iznad svakog prijavljenog korisnika
+   smatraju adminom, pa bi inače bilo ko mogao sam sebi napraviti nalog i mijenjati pitanja.
+8. Objavite promjene (commit + push) da `firebase-config.js` stigne na produkciju — ako
    koristite GitHub Pages (dio 2), to se desi automatski u roku od par minuta.
 
 `firebase-config.js` vrijednosti nisu tajne (to je standardan Firebase klijentski konfig) —
@@ -138,11 +158,15 @@ stvarna zaštita je u Firestore Rules iz koraka 5.
 
 ## Struktura
 
-- `index.html`, `style.css`, `script.js` — sam kviz (link za učesnike)
-- `admin.html`, `admin.css`, `admin.js` — admin panel (link samo za organizatora)
-- `questions.js` — ugrađenih 87 pitanja fakultetskog nivoa (5 grupa) + definicija grupa
-  (`CATEGORIES`); uključuje i pitanja o klasifikaciji stabala (Kraftove klase socijalnog
-  položaja) i klasiranju kvaliteta drvnih sortimenata. Koristi se kao rezerva kad Firebase
-  nije povezan i kao izvor za uvoz u bazu.
-- `firebase-config.js` — vaši Firebase projektni podaci (popunite prema uputama iznad)
-- `firebase-init.js` — inicijalizacija Firebase klijenta (`db`, `auth`)
+- `index.html`, `style.css`, `script.js`: kviz za učesnike
+- `store.js`: lokalno čuvanje rezultata, slanje u bazu, izvoz i uvoz
+- `rings.js`: crtež presjeka stabla (svako pitanje je jedan god)
+- `offline-builder.js`: pravi samostalni offline fajl
+- `sw.js`, `manifest.webmanifest`, `icons/`: rad bez interneta i instalacija na uređaj
+- `admin.html`, `admin.css`, `admin.js`: admin panel
+- `questions.js`: 87 ugrađenih pitanja i popis oblasti (`CATEGORIES`)
+- `firebase-config.js`, `firebase-init.js`: podaci i povezivanje Firebase projekta
+- `utils.js`: zajedničke pomoćne funkcije
+- `fonts/`: Barlow (SIL Open Font License)
+
+Kad dodate novi fajl koji kviz učitava, upišite ga i u `ASSETS` u `sw.js`.

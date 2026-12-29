@@ -44,12 +44,16 @@ function showScreen(name) {
 
 // ---------- Prijava ----------
 
-function initAuth() {
-  if (!auth) {
+async function initAuth() {
+  loginBtn.disabled = true;
+  if (!(await connectFirebase(["app", "auth", "firestore"]))) {
+    firebaseBanner.textContent = FIREBASE_CONFIGURED
+      ? "Nema veze s bazom. Provjerite internet i osvježite stranicu."
+      : "Firebase nije povezan. Popunite firebase-config.js podacima vašeg projekta (uputstvo je u README.md).";
     firebaseBanner.hidden = false;
-    loginBtn.disabled = true;
     return;
   }
+  loginBtn.disabled = false;
   auth.onAuthStateChanged((user) => {
     if (user) {
       showScreen("admin");
@@ -85,19 +89,14 @@ function switchTab(tabId) {
 // ---------- Pitanja ----------
 
 function populateCategorySelects() {
-  categoryFilter.innerHTML = '<option value="all">Sve kategorije</option>';
-  resultsCategoryFilter.innerHTML = '<option value="all">Sve kategorije</option>';
+  categoryFilter.innerHTML = '<option value="all">Sve oblasti</option>';
+  resultsCategoryFilter.innerHTML = '<option value="all">Sve oblasti</option>';
   CATEGORIES.forEach((cat) => {
     if (cat.id !== "mix") {
-      categoryFilter.insertAdjacentHTML("beforeend", `<option value="${cat.id}">${cat.icon} ${cat.label}</option>`);
+      categoryFilter.insertAdjacentHTML("beforeend", `<option value="${cat.id}">${cat.label}</option>`);
     }
-    resultsCategoryFilter.insertAdjacentHTML("beforeend", `<option value="${cat.id}">${cat.icon} ${cat.label}</option>`);
+    resultsCategoryFilter.insertAdjacentHTML("beforeend", `<option value="${cat.id}">${cat.label}</option>`);
   });
-}
-
-function categoryLabel(id) {
-  const cat = CATEGORIES.find((c) => c.id === id);
-  return cat ? `${cat.icon} ${cat.label}` : id;
 }
 
 async function loadQuestions() {
@@ -115,7 +114,7 @@ function renderQuestions() {
     filtered = filtered.filter((q) => q.q.toLowerCase().includes(search) || q.a.some((a) => a.toLowerCase().includes(search)));
   }
 
-  questionsCount.textContent = `${filtered.length} pitanje/a prikazano (ukupno u bazi: ${allQuestions.length})`;
+  questionsCount.textContent = `Prikazano ${filtered.length} od ${allQuestions.length} pitanja`;
 
   if (filtered.length === 0) {
     questionsList.innerHTML = "<p class='muted-text'>Nema pitanja koja odgovaraju filteru/pretrazi. Dodajte novo ili uvezite ugrađena pitanja.</p>";
@@ -133,8 +132,8 @@ function renderQuestions() {
           <div class="question-card-q">${escapeHtml(q.q)}</div>
         </div>
         <div class="question-card-actions">
-          <button class="icon-btn edit-btn">✏️ Uredi</button>
-          <button class="icon-btn delete-btn">🗑️ Obriši</button>
+          <button class="icon-btn edit-btn">Uredi</button>
+          <button class="icon-btn delete-btn">Obriši</button>
         </div>
       </div>
       <ol class="question-card-answers">
@@ -165,26 +164,26 @@ function openForm(question, prefillCategory) {
   questionForm.hidden = false;
   questionForm.innerHTML = `
     <p id="formError" class="form-error" hidden></p>
-    <label>Kategorija</label>
+    <label for="formCategory">Oblast</label>
     <select id="formCategory">
-      ${REAL_CATEGORIES.map((c) => `<option value="${c.id}" ${c.id === q.category ? "selected" : ""}>${c.icon} ${c.label}</option>`).join("")}
+      ${REAL_CATEGORIES.map((c) => `<option value="${c.id}" ${c.id === q.category ? "selected" : ""}>${c.label}</option>`).join("")}
     </select>
-    <label>Pitanje</label>
+    <label for="formQuestion">Pitanje</label>
     <textarea id="formQuestion" rows="2">${escapeHtml(q.q)}</textarea>
     <label>Ponuđeni odgovori (označite tačan)</label>
     ${q.a.map((ans, i) => `
       <div class="answer-row">
-        <input type="radio" name="formCorrect" value="${i}" ${i === q.correct ? "checked" : ""} />
+        <input type="radio" name="formCorrect" aria-label="Odgovor ${i + 1} je tačan" value="${i}" ${i === q.correct ? "checked" : ""} />
         <input type="text" class="form-answer" data-idx="${i}" value="${escapeHtml(ans)}" placeholder="Odgovor ${i + 1}" />
       </div>
     `).join("")}
-    <label class="checkbox-label">
+    <label class="check">
       <input type="checkbox" id="formActive" ${q.active ? "checked" : ""} />
       Aktivno (uključeno u kviz)
     </label>
     <div class="form-actions">
-      <button id="formSaveBtn">💾 Sačuvaj</button>
-      ${editingId ? "" : '<button id="formSaveNewBtn" class="btn-secondary">💾 Sačuvaj i dodaj novo</button>'}
+      <button id="formSaveBtn" class="btn-primary">Sačuvaj</button>
+      ${editingId ? "" : '<button id="formSaveNewBtn" class="btn-secondary">Sačuvaj i dodaj novo</button>'}
       <button id="formCancelBtn" class="btn-secondary">Otkaži</button>
     </div>
   `;
@@ -291,7 +290,7 @@ async function seedQuestions() {
     await batch.commit();
   }
   seedBtn.disabled = false;
-  seedBtn.textContent = "⬇️ Uvezi ugrađena pitanja";
+  seedBtn.textContent = "Uvezi ugrađena pitanja";
   loadQuestions();
 }
 
@@ -303,8 +302,6 @@ async function loadResults() {
   allResults = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   renderResults();
 }
-
-const RESULT_MEDALS = ["🥇", "🥈", "🥉"];
 
 function renderResults() {
   const filter = resultsCategoryFilter.value;
@@ -332,23 +329,23 @@ function renderResults() {
 
   const rows = filtered
     .map((r, idx) => {
-      const rankCell = byRank ? (idx < 3 ? RESULT_MEDALS[idx] : `${idx + 1}.`) : "—";
+      const rankCell = byRank ? `${idx + 1}.` : "";
       return `
       <tr class="${byRank && idx < 3 ? "rank-row-" + (idx + 1) : ""}">
         <td>${rankCell}</td>
         <td>${escapeHtml(r.name)}</td>
-        <td>${r.categoryLabel || categoryLabel(r.category)}</td>
-        <td>${r.score}/${r.total}</td>
-        <td>${r.percent}%</td>
+        <td>${escapeHtml(categoryLabel(r.category) || r.categoryLabel)}</td>
+        <td>${escapeHtml(r.score)}/${escapeHtml(r.total)}</td>
+        <td>${escapeHtml(r.percent)}%</td>
         <td>${formatDate(r.createdAt)}</td>
-        <td><button class="icon-btn delete-result-btn" data-id="${r.id}">🗑️</button></td>
+        <td><button class="icon-btn delete-result-btn" data-id="${r.id}">Obriši</button></td>
       </tr>`;
     })
     .join("");
 
   resultsTableWrap.innerHTML = `
     <table class="results-table">
-      <thead><tr><th>#</th><th>Ime</th><th>Kategorija</th><th>Rezultat</th><th>%</th><th>Datum</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>Ime</th><th>Oblast</th><th>Rezultat</th><th>%</th><th>Datum</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
   `;
@@ -356,11 +353,6 @@ function renderResults() {
   resultsTableWrap.querySelectorAll(".delete-result-btn").forEach((btn) => {
     btn.addEventListener("click", () => deleteResult(btn.dataset.id));
   });
-}
-
-function formatDate(ts) {
-  if (!ts || !ts.toDate) return "—";
-  return ts.toDate().toLocaleString("bs-BA");
 }
 
 async function deleteResult(id) {
@@ -372,19 +364,7 @@ async function deleteResult(id) {
 function exportCsv() {
   const filter = resultsCategoryFilter.value;
   const filtered = filter === "all" ? allResults : allResults.filter((r) => r.category === filter);
-  const header = "Ime,Kategorija,Rezultat,Postotak,Datum\n";
-  const rows = filtered
-    .map((r) => [r.name, r.categoryLabel || categoryLabel(r.category), `${r.score}/${r.total}`, `${r.percent}%`, formatDate(r.createdAt)]
-      .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-      .join(","))
-    .join("\n");
-  const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "sumarski-kviz-rezultati.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadFile("sumarski-kviz-rezultati.csv", resultsToCsv(filtered), "text/csv;charset=utf-8");
 }
 
 // ---------- Event listeneri ----------

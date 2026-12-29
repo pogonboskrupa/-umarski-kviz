@@ -2,84 +2,102 @@
 <html lang="bs">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Šumarski kviz</title>
+<meta name="description" content="Kviz znanja iz šumarstva za obuku uposlenika." />
+<meta name="theme-color" content="#12372a" />
+<link rel="manifest" href="manifest.webmanifest" data-online-only />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" data-online-only />
+<link rel="apple-touch-icon" href="icons/icon-192.png" data-online-only />
 <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-  <div class="app">
-    <div id="firebaseBanner" class="firebase-banner" hidden>
-      ⚠️ Baza nije povezana — kviz koristi ugrađena pitanja, a rezultati se pamte samo lokalno.
-      Pogledajte README.md za postavljanje Firebase-a i objedinjeno praćenje rezultata.
-    </div>
-
-    <!-- Ekran za unos imena -->
-    <section id="screen-start" class="screen active">
-      <h1>🌲 Šumarski kviz</h1>
-      <p class="subtitle">20 pitanja o šumarstvu — provjeri svoje znanje!</p>
-      <label for="playerName">Unesite vaše ime</label>
-      <input id="playerName" type="text" placeholder="Ime i prezime" maxlength="40" autocomplete="off" />
-
-      <label>Grupa pitanja</label>
-      <div id="categoryGrid" class="category-grid"></div>
-
-      <label class="checkbox-label">
-        <input id="timerToggle" type="checkbox" checked />
-        Kviz s tajmerom (20s po pitanju)
-      </label>
-      <button id="startBtn">Započni kviz</button>
-      <button id="leaderboardBtn" class="btn-secondary">🏆 Rang lista (ovaj uređaj)</button>
-    </section>
-
-    <!-- Ekran s pitanjima -->
-    <section id="screen-quiz" class="screen">
-      <div class="quiz-header">
-        <span id="categoryBadge" class="category-badge"></span>
-        <span id="progressText">Pitanje 1 / 20</span>
-        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+<body data-screen="start">
+  <div class="layout">
+    <header class="stage">
+      <div class="stage-text">
+        <h1 id="stageTitle">Šumarski kviz</h1>
+        <p id="stageNote"></p>
       </div>
-      <div id="timerWrap" class="timer-wrap">
-        <div id="timerFill" class="timer-fill"></div>
-        <span id="timerText">20</span>
-      </div>
-      <h2 id="questionText"></h2>
-      <div id="answers" class="answers"></div>
-      <button id="nextBtn" disabled>Sljedeće pitanje</button>
-    </section>
+      <div id="log" class="log"></div>
+    </header>
 
-    <!-- Ekran s rezultatom -->
-    <section id="screen-result" class="screen">
-      <h1>Rezultat</h1>
-      <p id="resultName" class="result-name"></p>
-      <p id="resultScore" class="result-score"></p>
-      <p id="resultGrade" class="result-grade"></p>
-      <div class="result-actions">
-        <button id="shareBtn" class="btn-secondary">📋 Kopiraj rezultat</button>
-        <button id="resultLeaderboardBtn" class="btn-secondary">🏆 Rang lista</button>
-      </div>
-      <div id="reviewList" class="review-list"></div>
-      <button id="restartBtn">Novi pokušaj</button>
-    </section>
+    <main class="panel">
+      <section id="screen-start" class="screen active">
+        <form id="startForm" novalidate>
+          <label for="playerName">Ime i prezime</label>
+          <input id="playerName" type="text" maxlength="40" autocomplete="off" aria-describedby="nameError" />
+          <p id="nameError" class="field-error" hidden>Upišite ime da bi se rezultat znao čiji je.</p>
 
-    <!-- Ekran s rang-listom -->
-    <section id="screen-leaderboard" class="screen">
-      <h1>🏆 Rang lista</h1>
-      <p class="subtitle">Najbolji rezultat svakog učesnika — osvježava se uživo</p>
-      <div id="leaderboardList" class="leaderboard-list"></div>
-      <button id="clearLeaderboardBtn" class="btn-secondary btn-danger">Obriši rang listu</button>
-      <button id="backFromLeaderboardBtn">Nazad</button>
-    </section>
+          <fieldset>
+            <legend>Oblast</legend>
+            <div id="categoryList" class="category-list"></div>
+          </fieldset>
 
-    <p class="admin-link"><a href="admin.html">Admin panel →</a></p>
+          <label class="check"><input id="timerToggle" type="checkbox" checked /> Ograniči vrijeme na 20 sekundi po pitanju</label>
+          <button id="startBtn" class="btn-primary" type="submit">Započni kviz</button>
+        </form>
+        <button id="leaderboardBtn" class="btn-secondary" type="button">Rang lista</button>
+        <p id="connectionStatus" class="status" role="status"></p>
+        <p class="footer-links" data-online-only>
+          <button id="downloadOfflineBtn" class="link" type="button" hidden>Preuzmi offline verziju</button>
+          <a href="admin.html">Admin panel</a>
+        </p>
+      </section>
+
+      <section id="screen-quiz" class="screen" aria-labelledby="questionText">
+        <div class="quiz-bar">
+          <span id="categoryName"></span>
+          <button id="quitBtn" class="link" type="button">Prekini</button>
+        </div>
+        <div id="timer" class="timer">
+          <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+          <span id="timerText" aria-hidden="true"></span>
+        </div>
+        <h2 id="questionText" tabindex="-1"></h2>
+        <div id="answers" class="answers"></div>
+        <p id="feedback" class="feedback" role="status"></p>
+        <button id="nextBtn" class="btn-primary" type="button" disabled>Sljedeće pitanje</button>
+      </section>
+
+      <section id="screen-result" class="screen">
+        <p id="saveNote" class="status" role="status"></p>
+        <div class="actions">
+          <button id="nextPlayerBtn" class="btn-primary" type="button">Sljedeći učesnik</button>
+          <button id="resultLeaderboardBtn" class="btn-secondary" type="button">Rang lista</button>
+          <button id="retryBtn" class="btn-secondary" type="button">Ponovi kviz</button>
+          <button id="shareBtn" class="btn-secondary" type="button">Kopiraj rezultat</button>
+        </div>
+        <h2>Pregled odgovora</h2>
+        <ol id="reviewList" class="review"></ol>
+      </section>
+
+      <section id="screen-leaderboard" class="screen">
+        <p id="leaderboardSource" class="status" role="status"></p>
+        <ol id="leaderboardList" class="ranking"></ol>
+        <button id="backBtn" class="btn-primary" type="button">Nazad</button>
+        <details class="organizer">
+          <summary>Za organizatora</summary>
+          <p>Kad se kviz radi bez interneta na više uređaja, na svakom sačuvajte rezultate u fajl, pa sve fajlove uvezite na jednom računaru.</p>
+          <div class="actions">
+            <button id="exportBtn" class="btn-secondary" type="button">Sačuvaj rezultate u fajl</button>
+            <button id="importBtn" class="btn-secondary" type="button">Uvezi rezultate</button>
+            <button id="csvBtn" class="btn-secondary" type="button">Preuzmi za Excel</button>
+            <button id="clearBtn" class="btn-secondary danger" type="button">Obriši s ovog uređaja</button>
+          </div>
+          <input id="importInput" type="file" accept=".json,application/json" multiple hidden />
+          <p id="organizerMessage" class="status" role="status"></p>
+        </details>
+      </section>
+    </main>
   </div>
 
-  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js"></script>
   <script src="firebase-init.js"></script>
-  <script src="utils.js"></script>
   <script src="questions.js"></script>
+  <script src="utils.js"></script>
+  <script src="store.js"></script>
+  <script src="rings.js"></script>
+  <script src="offline-builder.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

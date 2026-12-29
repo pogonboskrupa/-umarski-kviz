@@ -1,10 +1,10 @@
 const CATEGORIES = [
-  { id: "uredjivanje", label: "Uređivanje šuma", icon: "🗺️" },
-  { id: "uzgajanje", label: "Uzgajanje šuma", icon: "🌱" },
-  { id: "ekonomika", label: "Ekonomika šumarstva", icon: "💰" },
-  { id: "iskoristavanje", label: "Iskorištavanje šuma", icon: "🪓" },
-  { id: "dendrometrija", label: "Dendrometrija", icon: "📏" },
-  { id: "mix", label: "Mix (sve kategorije)", icon: "🔀" },
+  { id: "uredjivanje", label: "Uređivanje šuma" },
+  { id: "uzgajanje", label: "Uzgajanje šuma" },
+  { id: "ekonomika", label: "Ekonomika šumarstva" },
+  { id: "iskoristavanje", label: "Iskorištavanje šuma" },
+  { id: "dendrometrija", label: "Dendrometrija" },
+  { id: "mix", label: "Sve oblasti (mix)" },
 ];
 
 // Napomena: tačan odgovor je uvijek na indeksu 0 (a[correct]) — aplikacija
